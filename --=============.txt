@@ -1,0 +1,762 @@
+--=========================================================
+--        S E N C E   H U B   ·   Hoodside · Android
+--=========================================================
+
+local Players    = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS        = game:GetService("UserInputService")
+local Tween      = game:GetService("TweenService")
+local Lighting   = game:GetService("Lighting")
+local VU         = game:GetService("VirtualUser")
+local LP         = Players.LocalPlayer
+local cam        = workspace.CurrentCamera
+local mouse      = LP:GetMouse()
+
+local DIST_MAX     = 450
+local PARTE_AIM    = "HumanoidRootPart"
+local FACTOR_PRED  = 1.0
+local VEL_BALA     = 2500
+local TOPE_PRED    = 30
+local FOV_PX       = cam.ViewportSize.X * 0.38
+local ANG_MAX      = math.rad(4)      -- tolerancia de disparo (grados)
+local CADENCIA     = 0.10             -- seg entre disparos
+local SUAVIDAD     = 14               -- velocidad de giro del lock
+
+local estado = {
+    esp = false, aim = false, trigger = false,
+    nombre = false, carton = false, invisible = false, fondo = false,
+}
+
+local NOMBRES = {
+    esp = "ESP", aim = "Silent Aim", trigger = "Auto disparo",
+    nombre = "Ocultar mi nombre", carton = "Gráficos cartón",
+    invisible = "Skin invisible", fondo = "Fondo morado",
+}
+
+local function nc(f)
+    if type(newcclosure) == "function" then
+        local ok, r = pcall(newcclosure, f)
+        if ok then return r end
+    end
+    return f
+end
+
+-- ---------- raíz ----------
+local gui = Instance.new("ScreenGui")
+gui.Name = "SenceHub"
+gui.ResetOnSpawn = false
+gui.IgnoreGuiInset = true
+gui.DisplayOrder = 60
+pcall(function() gui.Parent = gethui() end)
+if not gui.Parent then gui.Parent = LP:WaitForChild("PlayerGui") end
+
+local COLOR_ARCO = ColorSequence.new{
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 60, 60)),
+    ColorSequenceKeypoint.new(0.25, Color3.fromRGB(255, 210, 60)),
+    ColorSequenceKeypoint.new(0.5, Color3.fromRGB(60, 255, 120)),
+    ColorSequenceKeypoint.new(0.75, Color3.fromRGB(60, 180, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(220, 80, 255)),
+}
+
+--============ PORTADA ============
+local portada = Instance.new("Frame")
+portada.Size = UDim2.fromScale(1, 1)
+portada.BackgroundColor3 = Color3.fromRGB(20, 8, 40)
+portada.BorderSizePixel = 0
+portada.Active = true
+portada.ZIndex = 20
+portada.Parent = gui
+local pg = Instance.new("UIGradient"); pg.Color = COLOR_ARCO; pg.Parent = portada
+
+local ptxt = Instance.new("TextLabel")
+ptxt.Size = UDim2.fromScale(1, 0.18)
+ptxt.Position = UDim2.fromScale(0, 0.4)
+ptxt.BackgroundTransparency = 1
+ptxt.Font = Enum.Font.GothamBlack
+ptxt.TextScaled = true
+ptxt.TextColor3 = Color3.new(1, 1, 1)
+ptxt.TextStrokeTransparency = 0
+ptxt.TextStrokeColor3 = Color3.fromRGB(30, 10, 50)
+ptxt.Text = "SENCE HUB"
+ptxt.ZIndex = 21
+ptxt.Parent = portada
+
+task.spawn(function()
+    for _ = 1, 26 do task.wait(0.1); pg.Rotation = (pg.Rotation + 4) % 360 end
+    Tween:Create(portada, TweenInfo.new(0.4), {BackgroundTransparency = 1}):Play()
+    Tween:Create(ptxt, TweenInfo.new(0.4), {TextTransparency = 1, TextStrokeTransparency = 1}):Play()
+    task.wait(0.45)
+    portada:Destroy()
+end)
+
+--============ MENÚ ============
+local menu = Instance.new("Frame")
+menu.Size = UDim2.fromOffset(252, 400)
+menu.Position = UDim2.new(0, 12, 0, 90)
+menu.BackgroundColor3 = Color3.fromRGB(15, 12, 22)
+menu.BorderSizePixel = 0
+menu.Active = true
+menu.ClipsDescendants = true
+menu.ZIndex = 5
+menu.Parent = gui
+do local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 12); c.Parent = menu end
+local borde = Instance.new("UIStroke"); borde.Thickness = 2; borde.Parent = menu
+
+local cab = Instance.new("Frame")
+cab.Size = UDim2.new(1, 0, 0, 46)
+cab.BackgroundColor3 = Color3.fromRGB(24, 18, 34)
+cab.BorderSizePixel = 0
+cab.Active = true
+cab.ZIndex = 6
+cab.Parent = menu
+
+local titulo = Instance.new("TextLabel")
+titulo.Size = UDim2.new(1, -46, 1, 0)
+titulo.Position = UDim2.fromOffset(12, 0)
+titulo.BackgroundTransparency = 1
+titulo.Font = Enum.Font.GothamBlack
+titulo.TextSize = 17
+titulo.TextColor3 = Color3.new(1, 1, 1)
+titulo.TextXAlignment = Enum.TextXAlignment.Left
+titulo.Text = "SENCE HUB"
+titulo.ZIndex = 7
+titulo.Parent = cab
+local tgrad = Instance.new("UIGradient"); tgrad.Color = COLOR_ARCO; tgrad.Parent = titulo
+
+local minBtn = Instance.new("TextButton")
+minBtn.Size = UDim2.fromOffset(30, 30)
+minBtn.Position = UDim2.new(1, -36, 0, 8)
+minBtn.BackgroundColor3 = Color3.fromRGB(48, 36, 70)
+minBtn.BorderSizePixel = 0
+minBtn.Font = Enum.Font.GothamBold
+minBtn.TextSize = 16
+minBtn.TextColor3 = Color3.new(1, 1, 1)
+minBtn.Text = "–"
+minBtn.ZIndex = 8
+minBtn.Parent = cab
+do local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 7); c.Parent = minBtn end
+
+local mini = Instance.new("TextButton")
+mini.Size = UDim2.fromOffset(56, 56)
+mini.Position = UDim2.new(0, 12, 0, 90)
+mini.BackgroundColor3 = Color3.fromRGB(24, 18, 34)
+mini.BorderSizePixel = 0
+mini.Font = Enum.Font.GothamBlack
+mini.TextSize = 11
+mini.TextColor3 = Color3.new(1, 1, 1)
+mini.Text = "SENCE"
+mini.Visible = false
+mini.ZIndex = 5
+mini.Parent = gui
+do local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(1, 0); c.Parent = mini end
+local mst = Instance.new("UIStroke"); mst.Thickness = 2; mst.Parent = mini
+
+minBtn.MouseButton1Click:Connect(function() menu.Visible = false; mini.Visible = true end)
+mini.MouseButton1Click:Connect(function() mini.Visible = false; menu.Visible = true end)
+
+local scroll = Instance.new("ScrollingFrame")
+scroll.Size = UDim2.new(1, -16, 1, -74)
+scroll.Position = UDim2.fromOffset(8, 50)
+scroll.BackgroundTransparency = 1
+scroll.BorderSizePixel = 0
+scroll.ScrollBarThickness = 3
+scroll.AutomaticCanvasSize = Enum.AutomaticSize.Y
+scroll.CanvasSize = UDim2.new(0, 0, 0, 0)
+scroll.ZIndex = 6
+scroll.Parent = menu
+do local l = Instance.new("UIListLayout"); l.Padding = UDim.new(0, 6); l.Parent = scroll end
+
+local pie = Instance.new("TextLabel")
+pie.Size = UDim2.new(1, -16, 0, 20)
+pie.Position = UDim2.new(0, 8, 1, -24)
+pie.BackgroundTransparency = 1
+pie.Font = Enum.Font.Code
+pie.TextSize = 9.5
+pie.TextColor3 = Color3.fromRGB(150, 140, 180)
+pie.TextXAlignment = Enum.TextXAlignment.Left
+pie.Text = "hooks: instalando..."
+pie.ZIndex = 7
+pie.Parent = menu
+
+do
+    local drag, s0, o0
+    cab.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+            drag, s0, o0 = true, i.Position, menu.Position
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if drag and (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseMovement) then
+            local d = i.Position - s0
+            menu.Position = UDim2.new(o0.X.Scale, o0.X.Offset + d.X, o0.Y.Scale, o0.Y.Offset + d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then drag = false end
+    end)
+end
+
+--============ FILAS ============
+local dots, pins, flotantes = {}, {}, {}
+local alternar, fijarFlotante
+
+local function crearFila(clave)
+    local fila = Instance.new("Frame")
+    fila.Size = UDim2.new(1, 0, 0, 38)
+    fila.BackgroundColor3 = Color3.fromRGB(26, 22, 36)
+    fila.BorderSizePixel = 0
+    fila.ZIndex = 7
+    fila.Parent = scroll
+    do local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 8); c.Parent = fila end
+
+    local btn = Instance.new("TextButton")
+    btn.Size = UDim2.new(1, -38, 1, 0)
+    btn.BackgroundTransparency = 1
+    btn.Text = ""
+    btn.ZIndex = 8
+    btn.Parent = fila
+
+    local lbl = Instance.new("TextLabel")
+    lbl.Size = UDim2.new(1, -58, 1, 0)
+    lbl.Position = UDim2.fromOffset(10, 0)
+    lbl.BackgroundTransparency = 1
+    lbl.Font = Enum.Font.Gotham
+    lbl.TextSize = 12.5
+    lbl.TextColor3 = Color3.fromRGB(235, 235, 240)
+    lbl.TextXAlignment = Enum.TextXAlignment.Left
+    lbl.Text = NOMBRES[clave]
+    lbl.ZIndex = 9
+    lbl.Parent = btn
+
+    local dot = Instance.new("Frame")
+    dot.Size = UDim2.fromOffset(34, 16)
+    dot.Position = UDim2.new(1, -44, 0.5, -8)
+    dot.BackgroundColor3 = Color3.fromRGB(60, 55, 72)
+    dot.ZIndex = 9
+    dot.Parent = btn
+    do local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(1, 0); c.Parent = dot end
+    dots[clave] = dot
+
+    local pin = Instance.new("TextButton")
+    pin.Size = UDim2.fromOffset(32, 30)
+    pin.Position = UDim2.new(1, -36, 0, 4)
+    pin.BackgroundColor3 = Color3.fromRGB(40, 32, 56)
+    pin.BorderSizePixel = 0
+    pin.Font = Enum.Font.GothamBold
+    pin.TextSize = 13
+    pin.TextColor3 = Color3.fromRGB(200, 190, 230)
+    pin.Text = "+"
+    pin.ZIndex = 9
+    pin.Parent = fila
+    do local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 6); c.Parent = pin end
+    pins[clave] = pin
+
+    btn.MouseButton1Click:Connect(function() if alternar then alternar(clave) end end)
+    pin.MouseButton1Click:Connect(function() if fijarFlotante then fijarFlotante(clave) end end)
+end
+
+for clave in pairs(NOMBRES) do crearFila(clave) end
+
+--============ ESP ============
+local cont = Instance.new("Frame")
+cont.Size = UDim2.fromScale(1, 1)
+cont.BackgroundTransparency = 1
+cont.ZIndex = 2
+cont.Parent = gui
+
+local cajas = {}
+
+local function crearCaja(plr)
+    local box = Instance.new("Frame")
+    box.BackgroundTransparency = 1; box.BorderSizePixel = 0; box.Visible = false; box.ZIndex = 3; box.Parent = cont
+    local st = Instance.new("UIStroke"); st.Thickness = 1.6; st.Parent = box
+    local vbg = Instance.new("Frame")
+    vbg.BackgroundColor3 = Color3.fromRGB(8, 8, 8); vbg.BorderSizePixel = 0; vbg.Visible = false; vbg.ZIndex = 3; vbg.Parent = cont
+    local vida = Instance.new("Frame")
+    vida.BackgroundColor3 = Color3.fromRGB(0, 255, 90); vida.BorderSizePixel = 0; vida.ZIndex = 4; vida.Parent = vbg
+    local nom = Instance.new("TextLabel")
+    nom.BackgroundTransparency = 1; nom.Font = Enum.Font.GothamBold; nom.TextSize = 11
+    nom.TextStrokeTransparency = 0; nom.TextColor3 = Color3.new(1, 1, 1)
+    nom.Text = plr.Name; nom.Visible = false; nom.ZIndex = 4; nom.Parent = cont
+    local dst = Instance.new("TextLabel")
+    dst.BackgroundTransparency = 1; dst.Font = Enum.Font.Code; dst.TextSize = 10
+    dst.TextStrokeTransparency = 0; dst.TextColor3 = Color3.fromRGB(220, 220, 220)
+    dst.Visible = false; dst.ZIndex = 4; dst.Parent = cont
+    cajas[plr] = {box = box, stroke = st, vbg = vbg, vida = vida, nom = nom, dst = dst}
+end
+
+for _, p in ipairs(Players:GetPlayers()) do if p ~= LP then crearCaja(p) end end
+Players.PlayerAdded:Connect(crearCaja)
+Players.PlayerRemoving:Connect(function(p)
+    local c = cajas[p]
+    if c then for _, o in pairs(c) do pcall(function() o:Destroy() end) end; cajas[p] = nil end
+end)
+
+--============ OBJETIVO ============
+local objetivo, posObjetivo = nil, nil
+
+local function visible(plr, parte)
+    local ch = LP.Character
+    if not ch then return false end
+    local rp = RaycastParams.new()
+    rp.FilterType = Enum.RaycastFilterType.Exclude
+    rp.FilterDescendantsInstances = {ch, plr.Character}
+    local dir = parte.Position - cam.CFrame.Position
+    local r = workspace:Raycast(cam.CFrame.Position, dir, rp)
+    return r == nil or r.Distance > dir.Magnitude - 2
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.05)
+        FOV_PX = cam.ViewportSize.X * 0.38
+        objetivo, posObjetivo = nil, nil
+
+        if estado.aim or estado.trigger then
+            local ch = LP.Character
+            if ch then
+                local centro = Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2)
+                local mejor, md = nil, FOV_PX
+                for _, plr in ipairs(Players:GetPlayers()) do
+                    if plr ~= LP and plr.Character and plr.Character ~= ch then
+                        local hum = plr.Character:FindFirstChildOfClass("Humanoid")
+                        local hrp = plr.Character:FindFirstChild("HumanoidRootPart")
+                        if hum and hrp and hum.Health > 0 and not (plr.Team and plr.Team == LP.Team) then
+                            local parte = plr.Character:FindFirstChild(PARTE_AIM) or hrp
+                            local dist = (parte.Position - cam.CFrame.Position).Magnitude
+                            if dist <= DIST_MAX then
+                                local sp, vis = cam:WorldToViewportPoint(parte.Position)
+                                if vis then
+                                    local d2 = (Vector2.new(sp.X, sp.Y) - centro).Magnitude
+                                    if d2 < md and visible(plr, parte) then mejor, md = parte, d2 end
+                                end
+                            end
+                        end
+                    end
+                end
+
+                if mejor then
+                    objetivo = mejor
+                    local dist = (mejor.Position - cam.CFrame.Position).Magnitude
+                    local lead = mejor.AssemblyLinearVelocity * (dist / VEL_BALA) * FACTOR_PRED
+                    lead = Vector3.new(lead.X, lead.Y * 0.6, lead.Z)
+                    if lead.Magnitude > TOPE_PRED then lead = lead.Unit * TOPE_PRED end
+                    posObjetivo = mejor.Position + lead
+                end
+            end
+        end
+    end
+end)
+
+--============ LOCK DE CÁMARA (onlock) ============
+local rotLock = nil
+
+RunService:BindToRenderStep("SenceLock", Enum.RenderPriority.Camera.Value + 1, function(dt)
+    if not (estado.aim and posObjetivo) then
+        rotLock = nil
+        return
+    end
+    local base = cam.CFrame.Position
+    local deseado = CFrame.lookAt(base, posObjetivo).Rotation
+    if not rotLock then rotLock = cam.CFrame.Rotation end
+    rotLock = rotLock:Lerp(deseado, math.clamp(dt * SUAVIDAD, 0, 1))
+    cam.CFrame = CFrame.new(base) * rotLock
+end)
+
+--============ HOOKS ============
+local hooksOK = 0
+
+pcall(function()
+    local mt = getrawmetatable(game)
+    local viejo = mt.__index
+    setreadonly(mt, false)
+    mt.__index = nc(function(self, k)
+        if self == mouse and posObjetivo and objetivo then
+            if k == "Hit" then return CFrame.new(posObjetivo) end
+            if k == "Target" then return objetivo end
+            if k == "UnitRay" then
+                return Ray.new(cam.CFrame.Position, (posObjetivo - cam.CFrame.Position).Unit * 2000)
+            end
+        end
+        return viejo(self, k)
+    end)
+    setreadonly(mt, true)
+    hooksOK += 1
+end)
+
+pcall(function()
+    local v = cam.ScreenPointToRay
+    cam.ScreenPointToRay = nc(function(self, x, y, ...)
+        if posObjetivo then return Ray.new(cam.CFrame.Position, (posObjetivo - cam.CFrame.Position).Unit) end
+        return v(self, x, y, ...)
+    end)
+    hooksOK += 1
+end)
+
+pcall(function()
+    local v = cam.ViewportPointToRay
+    cam.ViewportPointToRay = nc(function(self, x, y, ...)
+        if posObjetivo then return Ray.new(cam.CFrame.Position, (posObjetivo - cam.CFrame.Position).Unit) end
+        return v(self, x, y, ...)
+    end)
+    hooksOK += 1
+end)
+
+pcall(function()
+    local v = UIS.GetMouseLocation
+    UIS.GetMouseLocation = nc(function(self, ...)
+        if posObjetivo and estado.aim then
+            local sp, vis = cam:WorldToViewportPoint(posObjetivo)
+            if vis then return Vector2.new(sp.X, sp.Y) end
+        end
+        return v(self, ...)
+    end)
+    hooksOK += 1
+end)
+
+pcall(function()
+    local v = workspace.Raycast
+    workspace.Raycast = nc(function(self, origen, dir, params)
+        if posObjetivo and (estado.aim or estado.trigger) then
+            local ch = LP.Character
+            local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+            if (origen - cam.CFrame.Position).Magnitude < 16 or (hrp and (origen - hrp.Position).Magnitude < 16) then
+                return v(self, origen, (posObjetivo - origen).Unit * dir.Magnitude, params)
+            end
+        end
+        return v(self, origen, dir, params)
+    end)
+    hooksOK += 1
+end)
+
+pie.Text = "hooks: " .. hooksOK .. "/5"
+
+--============ AUTO DISPARO ============
+local ultimoDisparo = 0
+
+local function disparar()
+    local ch = LP.Character
+    if not ch then return end
+    local tool = ch:FindFirstChildOfClass("Tool")
+    if tool then pcall(function() tool:Activate() end) end
+    pcall(function()
+        VU:CaptureController()
+        VU:ClickButton1(Vector2.new(cam.ViewportSize.X / 2, cam.ViewportSize.Y / 2))
+    end)
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.02)
+        if estado.trigger and posObjetivo then
+            local mirando = cam.CFrame.LookVector
+            local dir = (posObjetivo - cam.CFrame.Position).Unit
+            local ang = math.acos(math.clamp(mirando:Dot(dir), -1, 1))
+            local ahora = os.clock()
+            if ang <= ANG_MAX and (ahora - ultimoDisparo) >= CADENCIA then
+                ultimoDisparo = ahora
+                disparar()
+            end
+        end
+    end
+end)
+
+--============ MÓDULOS ============
+local guardadoTransp = {}
+local ocultos = {}
+local guardadoDecal = {}
+local lumGuardado = nil
+local parteCielo = nil
+
+-- --- nombre + level ---
+local function guardarOcultar(obj, prop)
+    if ocultos[obj] then return end
+    ocultos[obj] = {p = prop, v = obj[prop]}
+end
+
+local function ocultarBillboards(raiz)
+    for _, d in ipairs(raiz:GetDescendants()) do
+        if d:IsA("BillboardGui") then
+            guardarOcultar(d, "Enabled")
+            d.Enabled = false
+        end
+    end
+end
+
+local function ocultarExternos()
+    local ch = LP.Character
+    if not ch then return end
+    for _, d in ipairs(workspace:GetDescendants()) do
+        if d:IsA("BillboardGui") then
+            local a = d.Adornee
+            if a and (a == ch or a:IsDescendantOf(ch)) then
+                guardarOcultar(d, "Enabled")
+                d.Enabled = false
+            end
+        end
+    end
+end
+
+local function restaurarNombres()
+    for obj, info in pairs(ocultos) do
+        pcall(function() obj[info.p] = info.v end)
+    end
+    ocultos = {}
+end
+
+local function aplicarNombre(v)
+    local ch = LP.Character
+    if not v then
+        restaurarNombres()
+        local h = ch and ch:FindFirstChildOfClass("Humanoid")
+        if h then
+            pcall(function()
+                h.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+                h.NameDisplayDistance = 100
+                h.HealthDisplayDistance = 100
+            end)
+        end
+        return
+    end
+    if not ch then return end
+    local hum = ch:FindFirstChildOfClass("Humanoid")
+    if hum then
+        pcall(function()
+            hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+            hum.NameDisplayDistance = 0
+            hum.HealthDisplayDistance = 0
+        end)
+    end
+    ocultarBillboards(ch)
+end
+
+task.spawn(function()
+    while true do
+        task.wait(0.25)
+        if estado.nombre then
+            aplicarNombre(true)
+            ocultarExternos()
+        end
+    end
+end)
+
+local function aplicarInvisible(v)
+    local ch = LP.Character
+    if not ch then return end
+    for _, d in ipairs(ch:GetDescendants()) do
+        if d:IsA("BasePart") and d.Name ~= "HumanoidRootPart" then
+            if v then
+                guardadoTransp[d] = d.Transparency
+                d.Transparency = 1
+            elseif guardadoTransp[d] then
+                d.Transparency = guardadoTransp[d]
+            end
+        end
+    end
+    if not v then guardadoTransp = {} end
+end
+
+local function aplicarCarton(v)
+    if v then
+        pcall(function() settings().Rendering.QualityLevel = 1 end)
+        for _, n in ipairs({"BloomEffect","SunRaysEffect","DepthOfFieldEffect","ColorCorrectionEffect","BlurEffect"}) do
+            local e = Lighting:FindFirstChildOfClass(n)
+            if e then e.Enabled = false end
+        end
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if d:IsA("Decal") or d:IsA("Texture") then
+                guardadoDecal[d] = d.Transparency
+                d.Transparency = 1
+            elseif d:IsA("ParticleEmitter") then
+                d.Enabled = false
+            end
+        end
+    else
+        pcall(function() settings().Rendering.QualityLevel = 8 end)
+        for d, t in pairs(guardadoDecal) do pcall(function() d.Transparency = t end) end
+        guardadoDecal = {}
+        for _, d in ipairs(workspace:GetDescendants()) do
+            if d:IsA("ParticleEmitter") then d.Enabled = true end
+        end
+    end
+end
+
+local function aplicarFondo(v)
+    if v then
+        if not parteCielo then
+            parteCielo = Instance.new("Part")
+            parteCielo.Size = Vector3.new(1, 1, 1)
+            parteCielo.Anchored = true
+            parteCielo.CanCollide = false
+            parteCielo.Transparency = 1
+            parteCielo.CFrame = CFrame.new(cam.CFrame.Position + cam.CFrame.LookVector * 420 + Vector3.new(0, 180, 0))
+            parteCielo.Parent = workspace
+            local bb = Instance.new("BillboardGui")
+            bb.Size = UDim2.fromScale(60, 18)
+            bb.AlwaysOnTop = true
+            bb.Adornee = parteCielo
+            bb.Parent = parteCielo
+            local t = Instance.new("TextLabel")
+            t.Size = UDim2.fromScale(1, 1)
+            t.BackgroundTransparency = 1
+            t.Font = Enum.Font.GothamBlack
+            t.TextScaled = true
+            t.TextStrokeTransparency = 0
+            t.TextStrokeColor3 = Color3.fromRGB(30, 0, 50)
+            t.TextColor3 = Color3.new(1, 1, 1)
+            t.Text = "SENCE HUB"
+            t.Parent = bb
+            local g = Instance.new("UIGradient"); g.Color = COLOR_ARCO; g.Parent = t
+        end
+        lumGuardado = {
+            Ambient = Lighting.Ambient,
+            OutdoorAmbient = Lighting.OutdoorAmbient,
+            FogColor = Lighting.FogColor,
+            FogEnd = Lighting.FogEnd,
+            Brightness = Lighting.Brightness,
+        }
+        Lighting.Ambient = Color3.fromRGB(95, 45, 150)
+        Lighting.OutdoorAmbient = Color3.fromRGB(120, 60, 180)
+        Lighting.FogColor = Color3.fromRGB(80, 25, 130)
+        Lighting.FogEnd = 900
+        Lighting.Brightness = 1.4
+    else
+        if lumGuardado then
+            for k, val in pairs(lumGuardado) do pcall(function() Lighting[k] = val end) end
+            lumGuardado = nil
+        end
+        if parteCielo then parteCielo:Destroy(); parteCielo = nil end
+    end
+end
+
+local APLICAR = {nombre = aplicarNombre, invisible = aplicarInvisible, carton = aplicarCarton, fondo = aplicarFondo}
+
+local function pintarFlotante(clave)
+    local f = flotantes[clave]
+    if f then
+        f.BackgroundColor3 = estado[clave] and Color3.fromRGB(0, 170, 110) or Color3.fromRGB(30, 24, 42)
+    end
+end
+
+alternar = function(clave)
+    estado[clave] = not estado[clave]
+    local on = estado[clave]
+    if dots[clave] then
+        dots[clave].BackgroundColor3 = on and Color3.fromRGB(0, 175, 110) or Color3.fromRGB(60, 55, 72)
+        dots[clave].Position = on and UDim2.new(1, -36, 0.5, -8) or UDim2.new(1, -44, 0.5, -8)
+    end
+    pintarFlotante(clave)
+    if APLICAR[clave] then pcall(APLICAR[clave], on) end
+end
+
+fijarFlotante = function(clave)
+    if flotantes[clave] then
+        flotantes[clave]:Destroy(); flotantes[clave] = nil
+        pins[clave].Text = "+"; pins[clave].TextColor3 = Color3.fromRGB(200, 190, 230)
+        return
+    end
+    local f = Instance.new("TextButton")
+    f.Size = UDim2.fromOffset(74, 40)
+    f.Position = UDim2.new(0, 12, 0, 160 + (#flotantes % 6) * 46)
+    f.BackgroundColor3 = Color3.fromRGB(30, 24, 42)
+    f.BorderSizePixel = 0
+    f.Font = Enum.Font.GothamBold
+    f.TextSize = 9.5
+    f.TextWrapped = true
+    f.TextColor3 = Color3.new(1, 1, 1)
+    f.Text = NOMBRES[clave]
+    f.ZIndex = 5
+    f.Parent = gui
+    do local c = Instance.new("UICorner"); c.CornerRadius = UDim.new(0, 9); c.Parent = f end
+    local s = Instance.new("UIStroke"); s.Thickness = 1.4; s.Color = Color3.fromRGB(120, 90, 200); s.Parent = f
+    flotantes[clave] = f
+    pins[clave].Text = "−"; pins[clave].TextColor3 = Color3.fromRGB(120, 240, 180)
+    pintarFlotante(clave)
+
+    local drag, s0, o0, movido = false, nil, nil, false
+    f.InputBegan:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+            drag, s0, o0, movido = true, i.Position, f.Position, false
+        end
+    end)
+    UIS.InputChanged:Connect(function(i)
+        if drag and (i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseMovement) then
+            local d = i.Position - s0
+            if d.Magnitude > 6 then movido = true end
+            f.Position = UDim2.new(o0.X.Scale, o0.X.Offset + d.X, o0.Y.Scale, o0.Y.Offset + d.Y)
+        end
+    end)
+    UIS.InputEnded:Connect(function(i)
+        if i.UserInputType == Enum.UserInputType.Touch or i.UserInputType == Enum.UserInputType.MouseButton1 then
+            if drag and not movido then alternar(clave) end
+            drag = false
+        end
+    end)
+end
+
+--============ RESPAWN ============
+LP.CharacterAdded:Connect(function(ch)
+    task.wait(0.8)
+    if estado.nombre then aplicarNombre(true) end
+    if estado.invisible then aplicarInvisible(true) end
+    ch.DescendantAdded:Connect(function(d)
+        if estado.nombre and d:IsA("BillboardGui") then
+            guardarOcultar(d, "Enabled"); d.Enabled = false
+        end
+        if estado.invisible and d:IsA("BasePart") then
+            guardadoTransp[d] = d.Transparency
+            d.Transparency = 1
+        end
+    end)
+end)
+
+--============ RENDER ============
+local tono = 0
+
+RunService.RenderStepped:Connect(function(dt)
+    tono = (tono + dt * 0.25) % 1
+    borde.Color = Color3.fromHSV(tono, 1, 1)
+    mst.Color = Color3.fromHSV((tono + 0.4) % 1, 1, 1)
+    tgrad.Rotation = (tono * 360) % 360
+
+    for plr, c in pairs(cajas) do
+        local ch = plr.Character
+        local hum = ch and ch:FindFirstChildOfClass("Humanoid")
+        local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+        if estado.esp and hum and hrp and hum.Health > 0 and ch ~= LP.Character then
+            local arr = cam:WorldToViewportPoint(hrp.Position + Vector3.new(0, 3, 0))
+            local abj = cam:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3, 0))
+            if arr.Z > 0 and abj.Z > 0 then
+                local alto = math.clamp(math.abs(arr.Y - abj.Y), 14, 900)
+                local ancho = alto * 0.55
+                local x0 = arr.X - ancho / 2
+                local y0 = math.min(arr.Y, abj.Y)
+                c.box.Visible = true
+                c.box.Position = UDim2.fromOffset(x0, y0)
+                c.box.Size = UDim2.fromOffset(ancho, alto)
+                c.stroke.Color = Color3.fromHSV((tono + (plr.UserId % 20) * 0.05) % 1, 1, 1)
+                c.stroke.Thickness = (objetivo and objetivo.Parent == ch) and 2.6 or 1.6
+                local r = math.clamp(hum.Health / math.max(hum.MaxHealth, 1), 0, 1)
+                c.vbg.Visible = true
+                c.vbg.Position = UDim2.fromOffset(x0 - 7, y0)
+                c.vbg.Size = UDim2.fromOffset(3, alto)
+                c.vida.Size = UDim2.new(1, 0, r, 0)
+                c.vida.Position = UDim2.new(0, 0, 1 - r, 0)
+                c.vida.BackgroundColor3 = Color3.fromRGB(255 * (1 - r), 255 * r, 40)
+                c.nom.Visible = true
+                c.nom.Position = UDim2.fromOffset(x0, y0 - 15)
+                c.nom.Size = UDim2.fromOffset(ancho + 40, 13)
+                c.dst.Visible = true
+                c.dst.Position = UDim2.fromOffset(x0, y0 + alto + 1)
+                c.dst.Size = UDim2.fromOffset(ancho + 30, 11)
+                c.dst.Text = math.floor((hrp.Position - cam.CFrame.Position).Magnitude) .. "m"
+            else
+                c.box.Visible = false; c.vbg.Visible = false; c.nom.Visible = false; c.dst.Visible = false
+            end
+        else
+            c.box.Visible = false; c.vbg.Visible = false; c.nom.Visible = false; c.dst.Visible = false
+        end
+    end
+end)
+
+print("[SENCE HUB] cargado · hooks: " .. hooksOK .. "/5")
